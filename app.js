@@ -1,4 +1,6 @@
-import Fuse from "./vendor/fuse.min.mjs";
+// Plain script (no modules, no fetch) so index.html also works when opened from disk.
+(function () {
+"use strict";
 
 const NEW_DAYS = 30;
 const FILES_COLLAPSED = 6;
@@ -79,7 +81,7 @@ function getFuse(withNotes) {
       versions: [...d.files, ...d.suite].map((f) => f.version).filter(Boolean),
       notes: withNotes ? [...d.files, ...d.suite].map((f) => f.notes || "").join("\n") : "",
     }));
-    fuses[key] = { fuse: new Fuse(docs, { keys, includeScore: true, threshold: 0.3, ignoreLocation: true }), keys };
+    fuses[key] = { fuse: new window.Fuse(docs, { keys, includeScore: true, threshold: 0.3, ignoreLocation: true }), keys };
   }
   return fuses[key];
 }
@@ -432,17 +434,12 @@ function bindEvents() {
   });
 }
 
-async function init() {
-  try {
-    const [a, c] = await Promise.all([
-      fetch("data/archive.json").then((r) => r.json()),
-      fetch("data/changelog.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-    ]);
-    archive = a;
-    changelog = c;
-  } catch (err) {
+function init() {
+  archive = window.FRSKY_ARCHIVE;
+  changelog = window.FRSKY_CHANGELOG || [];
+  if (!archive || !window.Fuse) {
     $("#stats").textContent = "The archive index could not be loaded. Please try again later.";
-    throw err;
+    return;
   }
 
   categoryNames = Object.fromEntries(archive.categories.map((c) => [c.id, c.name]));
@@ -462,3 +459,4 @@ async function init() {
 }
 
 init();
+})();
