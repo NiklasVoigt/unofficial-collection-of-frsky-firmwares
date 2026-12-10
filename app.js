@@ -114,7 +114,7 @@ function releasesOf(device) {
   return [...device.files, ...suite].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 }
 
-function renderFile(device, file, tokens, isMatch) {
+function renderFile(device, file, tokens, isMatch, noteHint = false) {
   const li = $("#tpl-file").content.firstElementChild.cloneNode(true);
   if (isMatch) li.classList.add("match");
   $(".file-version", li).append(highlight(file.version || "–", tokens));
@@ -142,6 +142,9 @@ function renderFile(device, file, tokens, isMatch) {
     details.hidden = false;
     $(".notes-text", li).textContent = file.notes;
     if (isMatch && state.notes) details.open = true;
+  } else if (noteHint) {
+    // FrSky only lists notes for recent versions; say so instead of leaving a gap
+    li.append(el("p", { className: "no-notes", textContent: "No release notes published by FrSky" }));
   }
   return li;
 }
@@ -178,8 +181,9 @@ function renderDevice(device, { tokens = [], matches = null, expanded = false, s
     let releases = releasesOf(device);
     if (matches?.size) releases = [...releases.filter((r) => matches.has(r)), ...releases.filter((r) => !matches.has(r))];
     const limit = matches?.size ? Math.max(matches.size, FILES_COLLAPSED) : FILES_COLLAPSED;
+    const anyNotes = releases.some((r) => r.notes);
     releases.forEach((r, i) => {
-      const li = renderFile(device, r, tokens, matches?.has(r));
+      const li = renderFile(device, r, tokens, matches?.has(r), anyNotes);
       if (i >= limit) li.hidden = true;
       list.append(li);
     });

@@ -211,6 +211,7 @@ main.wrap { padding-top: 1.5rem; padding-bottom: 3rem; min-height: 60vh; }
 .badge.suite { color: var(--suite); background: var(--suite-soft); }
 
 .notes { margin-top: 0.4rem; }
+.no-notes { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.85rem; }
 .notes summary { cursor: pointer; color: var(--accent); font-size: 0.88rem; width: fit-content; }
 .notes-text {
   white-space: pre-line; margin-top: 0.4rem; padding: 0.6rem 0.8rem; max-width: 80ch;
