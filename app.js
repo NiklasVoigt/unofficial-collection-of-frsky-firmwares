@@ -2,7 +2,6 @@
 (function () {
 "use strict";
 
-const NEW_DAYS = 30;
 const FILES_COLLAPSED = 6;
 const LATEST_PAGE = 50;
 
@@ -13,8 +12,8 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 
-const state = { tab: "browse", q: "", cat: "", device: "", notes: false };
-let archive, changelog, categoryNames, devicesById, newSince;
+const state = { tab: "browse", q: "", cat: "", proto: "", device: "", notes: false };
+let archive, changelog, categoryNames, devicesById;
 const fuses = {};
 
 // ---------- helpers ----------
@@ -70,6 +69,7 @@ function getFuse(withNotes) {
       { name: "fileNames", weight: 1.5 },
       { name: "versions", weight: 1.5 },
       { name: "categoryName", weight: 0.5 },
+      { name: "protocols", weight: 1 },
     ];
     if (withNotes) keys.push({ name: "notes", weight: 0.5 });
     const docs = archive.devices.map((d) => ({
@@ -77,6 +77,7 @@ function getFuse(withNotes) {
       name: d.name,
       slug: d.slug,
       categoryName: categoryNames[d.category],
+      protocols: deviceProtocols(d),
       fileNames: d.files.map((f) => f.name),
       versions: [...d.files, ...d.suite].map((f) => f.version).filter(Boolean),
       notes: withNotes ? [...d.files, ...d.suite].map((f) => f.notes || "").join("\n") : "",
@@ -114,6 +115,22 @@ function releasesOf(device) {
   return [...device.files, ...suite].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 }
 
+/** Releases shown in the browse view: with a protocol filter only the files speaking it. */
+function visibleReleases(device) {
+  const all = releasesOf(device);
+  return state.proto ? all.filter((r) => (r.protocols || []).includes(state.proto)) : all;
+}
+
+function deviceProtocols(device) {
+  const set = new Set(device.files.flatMap((f) => f.protocols || []));
+  return archive.protocols.filter((p) => set.has(p));
+}
+
+function protocolBadge(p) {
+  const cls = `badge proto p-${p.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  return el("span", { className: cls, textContent: p, title: `Protocol: ${p}` });
+}
+
 function renderFile(device, file, tokens, isMatch, noteHint = false) {
   const li = $("#tpl-file").content.firstElementChild.cloneNode(true);
   if (isMatch) li.classList.add("match");
@@ -124,7 +141,7 @@ function renderFile(device, file, tokens, isMatch, noteHint = false) {
 
   const badges = $(".file-badges", li);
   if (file.suite) badges.append(el("span", { className: "badge suite", textContent: "Ethos Suite", title: "Only available through Ethos Suite, not in this archive" }));
-  if (file.added && file.added >= newSince) badges.append(el("span", { className: "badge new", textContent: "New", title: `Added to the archive on ${formatDate(file.added)}` }));
+  for (const p of file.protocols || []) badges.append(protocolBadge(p));
 
   const download = $(".download", li);
   if (file.suite) {
@@ -156,13 +173,16 @@ function renderDevice(device, { tokens = [], matches = null, expanded = false, s
   const body = $(".device-body", card);
 
   $(".device-name", card).append(highlight(device.name, tokens));
-  const latest = device.files[0];
+  const protos = deviceProtocols(device);
+  if (protos.length) $(".device-protocols", card).append(...protos.map(protocolBadge));
+  const shownFiles = state.proto ? device.files.filter((f) => (f.protocols || []).includes(state.proto)) : device.files;
+  const latest = shownFiles[0];
   const newestSuite = device.suite[0];
   const meta = [];
   if (showCategory) meta.push(categoryNames[device.category]);
-  meta.push(`${device.files.length} file${device.files.length === 1 ? "" : "s"}`);
+  meta.push(`${shownFiles.length} file${shownFiles.length === 1 ? "" : "s"}`);
   if (latest) meta.push(`latest ${latest.version || latest.name}${latest.date ? ` · ${formatDate(latest.date)}` : ""}`);
-  if (newestSuite && (!latest || (newestSuite.date || "") > (latest.date || ""))) meta.push(`${newestSuite.version} via Ethos Suite`);
+  if (!state.proto && newestSuite && (!latest || (newestSuite.date || "") > (latest.date || ""))) meta.push(`${newestSuite.version} via Ethos Suite`);
   if (matches?.size) meta.push(`${matches.size} matching`);
   $(".device-meta", card).textContent = meta.join(" · ");
 
@@ -178,7 +198,7 @@ function renderDevice(device, { tokens = [], matches = null, expanded = false, s
     if (rendered) return;
     rendered = true;
     const list = $(".files", card);
-    let releases = releasesOf(device);
+    let releases = visibleReleases(device);
     if (matches?.size) releases = [...releases.filter((r) => matches.has(r)), ...releases.filter((r) => !matches.has(r))];
     const limit = matches?.size ? Math.max(matches.size, FILES_COLLAPSED) : FILES_COLLAPSED;
     const anyNotes = releases.some((r) => r.notes);
@@ -208,17 +228,29 @@ function renderDevice(device, { tokens = [], matches = null, expanded = false, s
   return card;
 }
 
-function renderChips(counts) {
-  const chips = $("#chips");
-  chips.replaceChildren();
-  const make = (id, label, count) => {
-    const chip = el("button", { type: "button", className: "chip" }, label, el("span", { className: "count", textContent: count }));
-    chip.setAttribute("aria-pressed", String(state.cat === id));
-    chip.addEventListener("click", () => setState({ cat: state.cat === id ? "" : id, device: "" }));
-    chips.append(chip);
+function renderChips(devices) {
+  const chip = (label, count, pressed, onClick, extra = "") => {
+    const b = el("button", { type: "button", className: `chip ${extra}` }, label, el("span", { className: "count", textContent: count }));
+    b.setAttribute("aria-pressed", String(pressed));
+    b.addEventListener("click", onClick);
+    return b;
   };
-  make("", "All", counts.total);
-  for (const c of archive.categories) if (counts[c.id]) make(c.id, c.name, counts[c.id]);
+  const byProto = devices.filter((d) => !state.proto || deviceProtocols(d).includes(state.proto));
+  const byCat = devices.filter((d) => !state.cat || d.category === state.cat);
+
+  const cats = $("#chips");
+  cats.replaceChildren(chip("All", byProto.length, !state.cat, () => setState({ cat: "", device: "" })));
+  for (const c of archive.categories) {
+    const n = byProto.filter((d) => d.category === c.id).length;
+    if (n || state.cat === c.id) cats.append(chip(c.name, n, state.cat === c.id, () => setState({ cat: state.cat === c.id ? "" : c.id, device: "" })));
+  }
+
+  const protos = $("#proto-chips");
+  protos.replaceChildren(el("span", { className: "chips-label", textContent: "Protocol" }));
+  for (const p of archive.protocols) {
+    const n = byCat.filter((d) => deviceProtocols(d).includes(p)).length;
+    if (n || state.proto === p) protos.append(chip(p, n, state.proto === p, () => setState({ proto: state.proto === p ? "" : p, device: "" }), `proto-chip p-${p.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`));
+  }
 }
 
 function renderBrowse() {
@@ -228,7 +260,7 @@ function renderBrowse() {
 
   if (state.device) {
     const device = devicesById.get(state.device);
-    renderChips(countBy(archive.devices));
+    renderChips(archive.devices);
     if (!device) {
       results.append(el("p", { className: "empty", textContent: "This device is not in the archive." }));
       return;
@@ -241,10 +273,10 @@ function renderBrowse() {
   }
 
   const found = tokens.length ? search(state.q, state.notes) : archive.devices;
-  renderChips(countBy(found));
-  const shown = found.filter((d) => !state.cat || d.category === state.cat);
+  renderChips(found);
+  const shown = found.filter((d) => (!state.cat || d.category === state.cat) && (!state.proto || deviceProtocols(d).includes(state.proto)));
 
-  const totalFiles = shown.reduce((n, d) => n + d.files.length, 0);
+  const totalFiles = shown.reduce((n, d) => n + visibleReleases(d).filter((r) => !r.suite).length, 0);
   $("#result-count").textContent = tokens.length
     ? `${shown.length} device${shown.length === 1 ? "" : "s"} found`
     : `${shown.length} devices · ${totalFiles} files`;
@@ -272,11 +304,6 @@ function renderBrowse() {
   results.append(frag);
 }
 
-function countBy(devices) {
-  const counts = { total: devices.length };
-  for (const d of devices) counts[d.category] = (counts[d.category] || 0) + 1;
-  return counts;
-}
 
 // ---------- rendering: latest releases ----------
 
@@ -372,6 +399,7 @@ function readHash() {
     cat: p.get("cat") || "",
     device: p.get("d") || "",
     notes: p.get("notes") === "1",
+    proto: p.get("p") || "",
   };
 }
 
@@ -382,6 +410,7 @@ function writeHash() {
   else {
     if (state.q) p.set("q", state.q);
     if (state.cat) p.set("cat", state.cat);
+    if (state.proto) p.set("p", state.proto);
     if (state.notes) p.set("notes", "1");
   }
   const hash = p.toString().replace(/%2F/g, "/");
@@ -448,9 +477,6 @@ function init() {
 
   categoryNames = Object.fromEntries(archive.categories.map((c) => [c.id, c.name]));
   devicesById = new Map(archive.devices.map((d) => [d.id, d]));
-  const since = new Date(`${archive.generated}T00:00:00Z`);
-  since.setUTCDate(since.getUTCDate() - NEW_DAYS);
-  newSince = since.toISOString().slice(0, 10);
   if (archive.repo) $("#repo-link").href = archive.repo;
 
   const files = archive.devices.reduce((n, d) => n + d.files.length, 0);

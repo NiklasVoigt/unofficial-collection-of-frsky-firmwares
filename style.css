@@ -124,7 +124,7 @@ main.wrap { padding-top: 1.5rem; padding-bottom: 3rem; min-height: 60vh; }
 }
 #search:focus + .search-hint, #search:not(:placeholder-shown) + .search-hint { display: none; }
 
-.filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.9rem 0 0.25rem; }
+.filters { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; margin: 0.9rem 0 0.25rem; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
@@ -195,7 +195,7 @@ main.wrap { padding-top: 1.5rem; padding-bottom: 3rem; min-height: 60vh; }
 .file-date { color: var(--muted); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
 .file-name { font: 0.85rem var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 .file-size { color: var(--muted); font-size: 0.85rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.file-badges { display: inline-flex; gap: 0.3rem; }
+.file-badges { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
 
 .download {
   justify-self: end; font-size: 0.85rem; font-weight: 600; text-decoration: none; white-space: nowrap;
@@ -207,7 +207,23 @@ main.wrap { padding-top: 1.5rem; padding-bottom: 3rem; min-height: 60vh; }
   display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em;
   border-radius: 4px; padding: 0.05rem 0.4rem; white-space: nowrap;
 }
-.badge.new { color: var(--new); background: var(--new-soft); }
+/* Protocol colours: one hue per generation, readable in light and dark */
+.p-accst-d8      { --h: 30;  }
+.p-accst-d16-v1  { --h: 210; }
+.p-accst-d16-v2  { --h: 190; }
+.p-access        { --h: 265; }
+.p-td            { --h: 15;  }
+.p-tw            { --h: 330; }
+.p-r9-accst      { --h: 95;  }
+.p-r9-access     { --h: 140; }
+.p-fasst         { --h: 0;   }
+.badge.proto { color: hsl(var(--h) 60% 32%); background: hsl(var(--h) 70% 93%); }
+@media (prefers-color-scheme: dark) {
+  .badge.proto { color: hsl(var(--h) 70% 78%); background: hsl(var(--h) 35% 20%); }
+}
+.device-protocols { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.chips-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); align-self: center; margin-right: 0.2rem; }
+.chip.proto-chip[aria-pressed="true"] { background: hsl(var(--h) 55% 38%); border-color: hsl(var(--h) 55% 38%); color: #fff; }
 .badge.suite { color: var(--suite); background: var(--suite-soft); }
 
 .notes { margin-top: 0.4rem; }
