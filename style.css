@@ -234,6 +234,15 @@ main.wrap { padding-top: 1.5rem; padding-bottom: 3rem; min-height: 60vh; }
   background: var(--surface-2); border-radius: 6px; font-size: 0.9rem;
 }
 
+.badge[data-tip] { cursor: help; }
+
+.tooltip {
+  position: absolute; z-index: 20; max-width: min(340px, calc(100vw - 16px));
+  padding: 0.55rem 0.7rem; border-radius: 8px; font-size: 0.85rem; line-height: 1.4;
+  color: var(--surface); background: var(--text); box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+  pointer-events: none;
+}
+
 mark { background: var(--mark); color: inherit; border-radius: 2px; }
 
 .show-all, .more {

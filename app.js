@@ -126,9 +126,46 @@ function deviceProtocols(device) {
   return archive.protocols.filter((p) => set.has(p));
 }
 
+/** Attach the explanation of a label; shown by the shared tooltip on hover, focus or tap. */
+function tipped(node, label) {
+  const text = archive.label_help?.[label];
+  if (text) {
+    node.dataset.tip = `${label}: ${text}`;
+    // Badges get focus and a spoken description; filter buttons keep their own label
+    if (!node.matches("button")) {
+      node.tabIndex = 0;
+      node.setAttribute("aria-label", `${label}. ${text}`);
+    }
+  }
+  return node;
+}
+
+function setupTooltip() {
+  const tip = el("div", { className: "tooltip", role: "tooltip", hidden: true });
+  document.body.append(tip);
+  let current = null;
+  const show = (target) => {
+    current = target;
+    tip.textContent = target.dataset.tip;
+    tip.hidden = false;
+    const r = target.getBoundingClientRect();
+    const t = tip.getBoundingClientRect();
+    const left = Math.min(Math.max(8, r.left + r.width / 2 - t.width / 2), window.innerWidth - t.width - 8);
+    const above = r.top - t.height - 8;
+    tip.style.left = `${left + window.scrollX}px`;
+    tip.style.top = `${(above > 8 ? above : r.bottom + 8) + window.scrollY}px`;
+  };
+  const hide = () => { current = null; tip.hidden = true; };
+  document.addEventListener("mouseover", (e) => { const t = e.target.closest("[data-tip]"); if (t) show(t); else if (current) hide(); });
+  document.addEventListener("focusin", (e) => { const t = e.target.closest("[data-tip]"); if (t) show(t); });
+  document.addEventListener("focusout", hide);
+  document.addEventListener("scroll", hide, { passive: true });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+}
+
 function protocolBadge(p) {
   const cls = `badge proto p-${p.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-  return el("span", { className: cls, textContent: p, title: `Protocol: ${p}` });
+  return tipped(el("span", { className: cls, textContent: p }), p);
 }
 
 function renderFile(device, file, tokens, isMatch, noteHint = false) {
@@ -140,9 +177,9 @@ function renderFile(device, file, tokens, isMatch, noteHint = false) {
   if (file.date) time.dateTime = file.date;
 
   const badges = $(".file-badges", li);
-  if (file.suite) badges.append(el("span", { className: "badge suite", textContent: "Ethos Suite", title: "Only available through Ethos Suite, not in this archive" }));
+  if (file.suite) badges.append(tipped(el("span", { className: "badge suite", textContent: "Ethos Suite" }), "Ethos Suite"));
   for (const p of file.protocols || []) badges.append(protocolBadge(p));
-  for (const os of file.os || []) badges.append(el("span", { className: "badge os", textContent: os, title: "Firmware for the radio itself" }));
+  for (const os of file.os || []) badges.append(tipped(el("span", { className: "badge os", textContent: os }), os));
 
   const download = $(".download", li);
   if (file.suite) {
@@ -248,7 +285,7 @@ function renderChips(devices) {
   protos.replaceChildren(el("span", { className: "chips-label", textContent: "Protocol" }));
   for (const p of archive.protocols) {
     const n = byCat.filter((d) => deviceProtocols(d).includes(p)).length;
-    if (n || state.proto === p) protos.append(chip(p, n, state.proto === p, () => setState({ proto: state.proto === p ? "" : p, device: "" }), `proto-chip p-${p.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`));
+    if (n || state.proto === p) protos.append(tipped(chip(p, n, state.proto === p, () => setState({ proto: state.proto === p ? "" : p, device: "" }), `proto-chip p-${p.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`), p));
   }
 }
 
@@ -483,6 +520,7 @@ function init() {
   $("#stats").textContent = `${archive.devices.length} devices · ${files} files · ${formatSize(bytes)} · updated ${formatDate(archive.generated)}`;
 
   Object.assign(state, readHash());
+  setupTooltip();
   bindEvents();
   render();
 }
