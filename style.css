@@ -221,7 +221,7 @@ main.wrap { padding-top: 1.5rem; padding-bottom: 3rem; min-height: 60vh; }
 @media (prefers-color-scheme: dark) {
   .badge.proto { color: hsl(var(--h) 70% 78%); background: hsl(var(--h) 35% 20%); }
 }
-.device-protocols { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.badge.os { color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); }
 .chips-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); align-self: center; margin-right: 0.2rem; }
 .chip.proto-chip[aria-pressed="true"] { background: hsl(var(--h) 55% 38%); border-color: hsl(var(--h) 55% 38%); color: #fff; }
 .badge.suite { color: var(--suite); background: var(--suite-soft); }

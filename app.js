@@ -77,7 +77,7 @@ function getFuse(withNotes) {
       name: d.name,
       slug: d.slug,
       categoryName: categoryNames[d.category],
-      protocols: deviceProtocols(d),
+      protocols: [...deviceProtocols(d), ...new Set(d.files.flatMap((f) => f.os || []))],
       fileNames: d.files.map((f) => f.name),
       versions: [...d.files, ...d.suite].map((f) => f.version).filter(Boolean),
       notes: withNotes ? [...d.files, ...d.suite].map((f) => f.notes || "").join("\n") : "",
@@ -142,6 +142,7 @@ function renderFile(device, file, tokens, isMatch, noteHint = false) {
   const badges = $(".file-badges", li);
   if (file.suite) badges.append(el("span", { className: "badge suite", textContent: "Ethos Suite", title: "Only available through Ethos Suite, not in this archive" }));
   for (const p of file.protocols || []) badges.append(protocolBadge(p));
+  for (const os of file.os || []) badges.append(el("span", { className: "badge os", textContent: os, title: "Firmware for the radio itself" }));
 
   const download = $(".download", li);
   if (file.suite) {
@@ -173,8 +174,6 @@ function renderDevice(device, { tokens = [], matches = null, expanded = false, s
   const body = $(".device-body", card);
 
   $(".device-name", card).append(highlight(device.name, tokens));
-  const protos = deviceProtocols(device);
-  if (protos.length) $(".device-protocols", card).append(...protos.map(protocolBadge));
   const shownFiles = state.proto ? device.files.filter((f) => (f.protocols || []).includes(state.proto)) : device.files;
   const latest = shownFiles[0];
   const newestSuite = device.suite[0];
